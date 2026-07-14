@@ -1,0 +1,89 @@
+﻿Follow-up Questions Report
+1. How would you validate whether the genotype data is correctly mapped after flipping alleles for negative strand SNPs?
+To check the genotype data has been correctly mapped after strand correction, I would perform several validation steps using Python.
+
+Validation Methodology
+a). Verify that only negative-strand SNPs were modified
+After identifying SNPs where Strand = '-', I would compare the original and processed datasets to confirm that only these rows were updated. SNPs on the positive strand (Strand = '+') should remain unchanged.
+b). Validate allele complementation
+The strand correction should follow the standard DNA complement rules:
+    • A → T
+    • T → A
+    • C → G
+    • G → C
+Using the same complement dictionary employed during processing, I would verify that every updated genotype, reference allele, and alternate allele matches the expected complementary sequence.
+Example Python validation:
+complement = {
+    "A": "T",
+    "T": "A",
+    "C": "G",
+    "G": "C"
+}
+
+def flip_genotype(gt):
+    return "".join(complement[b] for b in gt)
+For example:
+Original
+Expected after flip
+AA
+TT
+AG
+TC
+CT
+GA
+GG
+CC
+
+c). Compare original and processed genotypes
+I would preserve a copy of the merged dataset before strand correction and compare it with the processed dataset. For each SNP on the negative strand, I would verify that the processed genotype equals the complemented version of the original genotype.
+Example validation:
+original = merged.copy()
+
+# perform strand correction...
+
+mask = original["Strand"] == "-"
+
+for col in sample_cols:
+    expected = original.loc[mask, col].apply(flip_genotype)
+    observed = merged.loc[mask, col]
+
+    assert expected.equals(observed)
+If no assertion errors occur, the strand correction has been applied correctly.
+d). Validate reference and alternate alleles
+I would also confirm that the Ref and Alt columns have been complemented correctly for all negative-strand SNPs.
+Example:
+expected_ref = original.loc[mask, "Ref"].map(complement)
+expected_alt = original.loc[mask, "Alt"].map(complement)
+
+assert expected_ref.equals(merged.loc[mask, "Ref"])
+assert expected_alt.equals(merged.loc[mask, "Alt"])
+
+2. If you encounter missing genotype data for certain probes, how would you handle it in your analysis?
+Handling Missing Data
+1. Identify missing values
+First, I would quantify the amount of missing data in each sample and probe.
+Example:
+merged.isnull().sum()
+or
+merged[sample_cols].isnull().sum()
+This provides the number of missing genotype calls in each sample.
+
+2. Remove probes with excessive missing values
+If a probe contains a high percentage of missing genotype calls (for example, more than 10%), it may be excluded because it is likely unreliable.
+Example:
+threshold = len(sample_cols) * 0.10
+
+merged = merged[
+    merged[sample_cols].isnull().sum(axis=1) <= threshold
+]
+3. Keep missing values as NA
+Instead of replacing missing genotypes with arbitrary values, I would retain them as NA so that downstream bioinformatics tools can correctly interpret them as missing observations.
+4. Impute missing genotypes (if required)
+If the downstream analysis requires a complete dataset, missing genotypes can be estimated using genotype imputation methods or reference population panels. For this assignment, I would not perform imputation because it requires additional population-level genetic information.
+5. Report missing data statistics
+Finally, I would summarize the amount of missing data before and after filtering.
+Example:
+print(merged[sample_cols].isnull().sum())
+
+print(merged[sample_cols].isnull().sum().sum())
+
