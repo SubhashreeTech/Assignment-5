@@ -1,0 +1,49 @@
+﻿Answers of the follow-up questions
+
+1. How would you handle missing or incomplete entries in the "Alleles" or "Variant ID" columns?
+I would first validate the input data before processing. Rows with missing allele names would be skipped because they cannot be mapped to variants. If a Variant ID (rsID) is missing, I would either leave the corresponding "Variants" field empty or use an alternative identifier, such as the nucleotide change (HGVS notation), if available. I would also generate a validation report listing all missing or incomplete entries so they can be reviewed manually.
+
+Example Code
+# Skip rows with missing allele names
+if pd.isna(df.iloc[i, 0]):
+    continue
+
+allele = str(df.iloc[i, 0]).strip()
+
+# Skip invalid rsIDs
+if pd.notna(rsid) and str(rsid).startswith("rs"):
+    variants.append(str(rsid))
+    
+2. If you were to automate this process for multiple input files, how would you design the workflow?
+I would design a modular workflow consisting of the following steps:
+    1. Scan an input directory for all Excel files. 
+    2. Process each file using the same parsing function. 
+    3. Validate the input format (presence of allele and Variant ID rows). 
+    4. Generate a TSV file for each input file. 
+    5. Create a processing log that records: 
+        ◦ Successfully processed files 
+        ◦ Files with missing data 
+        ◦ Validation errors or warnings 
+    6. Save all output TSV files in a dedicated output directory. 
+    7. Also we can combine all processed results into a single master TSV file for downstream analysis.
+    
+Example Code:
+from pathlib import Path
+import pandas as pd
+
+input_dir = Path("input_files")
+output_dir = Path("output_files")
+output_dir.mkdir(exist_ok=True)
+
+for file in input_dir.glob("*.xlsx"):
+    df = pd.read_excel(file, sheet_name="INPUT", header=None)
+
+    # Extraction
+    # ...
+
+    result.to_csv(
+        output_dir / f"{file.stem}_alleles_variants.tsv",
+        sep="\t",
+        index=False
+    )
+
